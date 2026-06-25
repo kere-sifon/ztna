@@ -66,6 +66,11 @@ Tailscale Client (tag:admin)
 > from the jump host SG only, so this traffic never leaves the VPC and the
 > air-gap is preserved.
 
+> **SSM access:** The jump host reaches AWS SSM endpoints via three VPC
+> Interface Endpoints (`ssm`, `ssmmessages`, `ec2messages`) in the private
+> subnet. Their security group accepts `443/TCP` from the jump host SG only.
+> No NAT gateway is needed and no traffic leaves the VPC.
+
 ---
 
 ## Prerequisites
@@ -203,8 +208,7 @@ sudo chattr -a /var/log/auth_audit.log
 exit
 ```
 
-The jump host has the `AmazonSSMManagedInstanceCore` role attached and reaches
-SSM through the NAT gateway, so the session above connects without any SSH key.
+The jump host has the AmazonSSMManagedInstanceCore role attached and reaches SSM via three VPC Interface Endpoints (ssm, ssmmessages, ec2messages) created in the private subnet — no NAT gateway is required and the air-gap is fully preserved.
 
 ### Step 2 — Destroy Infrastructure
 
@@ -255,7 +259,7 @@ terraform apply \
 | Control | Detail |
 |---|---|
 | **No secrets in files** | Tailscale OAuth credentials only via env vars; auth key is `sensitive = true` in state |
-| **Air-gap enforcement** | Private subnet has no default route (no IGW, no NAT) and no inbound from internet; SSM reaches AWS over 443/TCP via in-VPC interface endpoints only |
+| **Air-gap enforcement** | Private subnet has no default route (no IGW, no NAT) and no inbound from internet; SSM reaches AWS over 443/TCP via VPC Interface Endpoints (`ssm`, `ssmmessages`, `ec2messages`), not a NAT gateway, so traffic never leaves the VPC |
 | **Keyless jump host mgmt** | Jump host carries `AmazonSSMManagedInstanceCore`; manage via SSM Session Manager without SSH keys |
 | **Tamper-evident logs** | `chattr +a` makes audit logs append-only; root cannot delete entries |
 | **IMDSv2 required** | Both instances enforce `http_tokens = "required"` blocking SSRF-based metadata theft |
